@@ -4,6 +4,8 @@ RepoMind helps developers understand unfamiliar repositories and review changes 
 
 Use the web interface for exploration, the CLI for repeatable analysis, and the FastAPI endpoints for integration.
 
+<a href="assets/readme/repositories.png"><img src="assets/readme/repositories.png" width="720" alt="RepoMind frontend showing the repository dashboard and import options"></a>
+
 ## What you can do
 
 | Feature | How it helps |
@@ -23,6 +25,18 @@ Use the web interface for exploration, the CLI for repeatable analysis, and the 
 | <a href="assets/readme/dependency-graph.png"><img src="assets/readme/dependency-graph.png" width="235" alt="RepoMind dependency graph with relationship filters and a selected file"></a> | <a href="assets/readme/change-impact.png"><img src="assets/readme/change-impact.png" width="235" alt="RepoMind change-impact report with risk and affected entry points"></a> | <a href="assets/readme/repository-qa.png"><img src="assets/readme/repository-qa.png" width="235" alt="RepoMind repository Q&A with source citations and a code preview"></a> |
 
 The screenshots use the bundled Notes sample. Select an image to view it at full size.
+
+## Tech stack
+
+| Layer | Technologies | Role |
+| --- | --- | --- |
+| Frontend | React 18, TypeScript, Vite, React Router | Web interface, build tooling, and page navigation |
+| Graph visualization | Cytoscape.js | Interactive dependency graph with node selection and filters |
+| Backend | Python, FastAPI, Uvicorn, Pydantic | REST API, server, and request and response validation |
+| Source analysis | Python AST, Tree-sitter, GitPython | Parse source code, resolve links, and work with Git repositories and diffs |
+| Graph and storage | NetworkX, local JSON | Traverse relationships and persist analysis results |
+| Retrieval and Q&A | TF-IDF and offline templates, with optional Sentence Transformers and OpenRouter | Retrieve source evidence and generate cited answers |
+| Testing | pytest, Vitest, React Testing Library, Playwright | Backend, frontend, and browser verification |
 
 ## Getting started
 
@@ -121,3 +135,8 @@ For the browser check, build the frontend, install Python Playwright, and run `p
 Static analysis can miss runtime dispatch, dynamically built routes, or framework-specific behavior. The frontend is written in TypeScript, while repository analysis currently targets Python, JavaScript, HTML, and CSS. Treat inferred paths and impact findings as evidence to review during engineering decisions.
 
 See [Evaluation](EVALUATION.md) for benchmarks and methodology and [Technical handover](HANDOVER.md) for architecture details, design decisions, and limitations.
+
+## Authors
+
+- Anshika Agrawal
+- Aman Rai
