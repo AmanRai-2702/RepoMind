@@ -1,6 +1,4 @@
-# RepoMind
-
-**Repository intelligence for dependency mapping, change-impact analysis, and code Q&A with source citations.**
+# RepoMind - Multi-Language Codebase Intelligence and Change Impact Analysis
 
 RepoMind helps developers understand unfamiliar repositories and review changes before shipping them. It builds an evidence-backed dependency graph from source code, traces flows across files, estimates change impact, and answers repository questions with source citations.
 
