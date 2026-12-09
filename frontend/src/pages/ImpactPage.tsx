@@ -60,6 +60,7 @@ export function ImpactPage() {
   const all = report ? [...report.direct, ...report.transitive] : [];
   return (
     <div className="stack">
+      <header><h1>Change impact</h1></header>
       <form className="card stack" onSubmit={(e) => run(e)} aria-label="Impact analysis">
         <div><h2>What breaks if I change this?</h2><div className="muted">Pick a function, class, endpoint or element, or paste a git diff.</div></div>
         <div className="chips"><button type="button" className={`chip ${mode === "target" ? "on" : ""}`} onClick={() => setMode("target")}>A component</button>

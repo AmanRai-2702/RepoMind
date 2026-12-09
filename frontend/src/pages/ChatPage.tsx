@@ -1,4 +1,5 @@
-import { FormEvent, useEffect, useRef, useState } from "react";
+import { Children, type FormEvent, type ReactNode, useEffect, useRef, useState } from "react";
+import Markdown from "react-markdown";
 import { api } from "../api/client";
 import type { Answer } from "../api/types";
 import { CodeView } from "../components/CodeView";
@@ -12,25 +13,44 @@ const SUGGESTIONS = ["What is the purpose of this repository?", "Explain the arc
 function AnswerView({ repoId, a }: { repoId: string; a: Answer }) {
   const [open, setOpen] = useState<string | null>(null);
   const cite = open ? parseCitation(open) : null;
+
+  function renderReferences(children: ReactNode) {
+    return Children.map(children, (child) => {
+      if (typeof child !== "string") return child;
+      return child.split(/(\[[^\[\]\n]+:\d+(?:-\d+)?\])/g).map((part, index) => {
+        const reference = part.slice(1, -1);
+        if (index % 2 === 0 || !a.citations.includes(reference)) return part;
+        return <button key={index} type="button" className="inline-cite" onClick={() => setOpen(reference)}>{reference}</button>;
+      });
+    });
+  }
+
   return (
-    <div className="msg" aria-label="Answer">
-      <pre className="answer">{a.answer}</pre>
-      {a.warnings.map((w) => <div key={w} className="notice small" style={{ marginTop: 8 }}>{w}</div>)}
-      {a.citations.length > 0 && (
-        <div style={{ marginTop: 10 }}>
-          <div className="small muted">Sources (click to view the code)</div>
-          <div className="chips">{a.citations.map((c) => <button key={c} className="cite" onClick={() => setOpen(open === c ? null : c)}>{c}</button>)}</div>
-          {cite && <div style={{ marginTop: 8 }}><CodeView repoId={repoId} file={cite.file} start={Math.max(1, cite.start - 2)} end={cite.end + 2} highlight={[cite.start, cite.end]} /></div>}
-        </div>
-      )}
-      <div className="row small muted" style={{ marginTop: 10 }}>
-        <Badge tone={a.provider === "template" ? "" : "ok"}>{a.provider}{a.model ? ` · ${a.model.split("/").pop()}` : ""}</Badge>
+    <div className={`msg answer-message${cite ? " source-open" : ""}`} aria-label="Answer">
+      <div className="answer-body">
         {!a.grounded && <Badge tone="warn">not grounded</Badge>}
-        {a.fallback && <Badge tone="warn">fallback: {a.fallback_reason}</Badge>}
-        <span>intent: {a.intent}</span><span>retrieval {Math.round(a.retrieval_ms)} ms</span>
-        {a.generation_ms > 0 && <span>generation {(a.generation_ms / 1000).toFixed(1)} s</span>}
-        {a.prompt_tokens > 0 && <span>{a.prompt_tokens}+{a.completion_tokens} tokens</span>}
+        <div className="answer">
+          <Markdown skipHtml disallowedElements={["img"]} components={{
+            p: ({ children }) => <p>{renderReferences(children)}</p>,
+            li: ({ children }) => <li>{renderReferences(children)}</li>,
+            strong: ({ children }) => <strong>{renderReferences(children)}</strong>,
+            em: ({ children }) => <em>{renderReferences(children)}</em>,
+          }}>{a.answer}</Markdown>
+        </div>
+        {a.warnings.map((w) => <div key={w} className="notice small" style={{ marginTop: 8 }}>{w}</div>)}
       </div>
+      {a.citations.length > 0 && (
+        <aside className="answer-sources" aria-label="Answer sources">
+          <div className="source-header">
+            <h2>Sources</h2>
+            {cite && <button type="button" className="btn secondary small" onClick={() => setOpen(null)}>Close source</button>}
+          </div>
+          <div className="source-list">
+            {a.citations.map((c) => <button key={c} type="button" className="cite" aria-pressed={open === c} onClick={() => setOpen(open === c ? null : c)}>{c}</button>)}
+          </div>
+          {cite && <CodeView key={open} repoId={repoId} file={cite.file} start={Math.max(1, cite.start - 2)} end={cite.end + 2} highlight={[cite.start, cite.end]} />}
+        </aside>
+      )}
     </div>
   );
 }
@@ -56,7 +76,7 @@ export function ChatPage() {
 
   return (
     <div className="chat">
-      <div><h2 style={{ margin: 0 }}>Ask about this repository</h2>
+      <div><h1>Ask about this repository</h1>
         <div className="muted">Answers are built from facts found in the code and cite their sources. If nothing relevant is found, RepoMind says so instead of guessing.</div></div>
       {turns.length === 0 && <div className="chips">{SUGGESTIONS.map((s) => <button key={s} className="chip" onClick={() => void send(s)}>{s}</button>)}</div>}
       {turns.map((t, i) => t.role === "user" ? <div key={i} className="msg user">{t.text}</div> : <AnswerView key={i} repoId={id} a={t.answer} />)}

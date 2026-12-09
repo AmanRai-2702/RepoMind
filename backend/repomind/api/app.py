@@ -46,6 +46,8 @@ from repomind.storage import AnalysisStore
 log = logging.getLogger("repomind.api")
 STATIC_DIR = Path(__file__).parent / "static"
 FRONTEND_DIST = Path(os.getenv("REPOMIND_FRONTEND_DIST") or Path(__file__).resolve().parents[3] / "frontend" / "dist")
+DEMO_DIR = Path(__file__).resolve().parents[3] / "test_apps" / "notes_app"
+DEMO_REPO_ID = "repomind-demo-notes"
 
 
 @dataclass
@@ -95,6 +97,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     sessions: dict[str, RepoSession] = {}
     jobs: dict[str, dict] = {}
     lock = threading.Lock()
+    demo_lock = threading.Lock()
     api = FastAPI(title="RepoMind", version="0.2.0",
                   description="Multi-language repository intelligence and change-impact analysis")
 
@@ -128,8 +131,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         with lock:
             return sorted(set(sessions) | set(store.ids()))
 
-    def run_analysis(location: str, exclude: list[str]) -> str:
+    def run_analysis(location: str, exclude: list[str], *, repo_id: str | None = None) -> str:
         analysis = AnalysisService(settings).analyze(location, exclude=exclude)
+        if repo_id is not None:
+            analysis = analysis.model_copy(update={"repo_id": repo_id})
         store.save(analysis)
         built = build_session(analysis)
         with lock:
@@ -170,6 +175,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return response
 
     # ------------------------------------------------------------------ repositories
+    @api.post("/api/demo")
+    def open_demo() -> dict:
+        if not DEMO_DIR.is_dir():
+            raise HTTPException(503, "The bundled Notes demo is unavailable on this server.")
+        try:
+            with demo_lock:
+                return summary(run_analysis(str(DEMO_DIR), [], repo_id=DEMO_REPO_ID))
+        except IngestionError as exc:
+            raise HTTPException(400, str(exc)) from exc
+
     @api.post("/api/repositories")
     def analyze_repository(req: AnalyzeRequest, background: bool = False,
                            tasks: BackgroundTasks = None) -> dict:

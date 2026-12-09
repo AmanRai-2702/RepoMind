@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { api } from "../api/client";
 import { useAsync } from "../hooks/useAsync";
 import { Async, Badge, ErrorNotice, Spinner } from "../components/ui";
+import { GitHubIcon } from "../components/GitHubIcon";
 
 type Mode = "url" | "path" | "zip";
 
@@ -13,7 +14,10 @@ function AnalyzeForm({ onDone }: { onDone: (repoId: string) => void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const alive = useRef(true);
-  useEffect(() => () => { alive.current = false; }, []);
+  useEffect(() => {
+    alive.current = true;
+    return () => { alive.current = false; };
+  }, []);
 
   async function poll(jobId: string) {
     for (;;) {
@@ -37,7 +41,7 @@ function AnalyzeForm({ onDone }: { onDone: (repoId: string) => void }) {
         if (!location.trim()) throw new Error(mode === "url" ? "Enter a GitHub URL." : "Enter a folder path.");
         repoId = await poll((await api.analyze(location.trim())).job_id);
       }
-      if (repoId) onDone(repoId);
+      if (repoId && alive.current) onDone(repoId);
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {
@@ -76,6 +80,21 @@ function AnalyzeForm({ onDone }: { onDone: (repoId: string) => void }) {
 export function HomePage() {
   const nav = useNavigate();
   const repos = useAsync(() => api.repositories(), []);
+  const [openingDemo, setOpeningDemo] = useState(false);
+  const [demoError, setDemoError] = useState<string | null>(null);
+
+  async function openDemo() {
+    setOpeningDemo(true);
+    setDemoError(null);
+    try {
+      const repo = await api.openDemo();
+      nav(`/repo/${encodeURIComponent(repo.repo_id)}/explorer?file=static%2Fjs%2Fnotes.js`);
+    } catch (error) {
+      setDemoError(error instanceof Error ? error.message : String(error));
+    } finally {
+      setOpeningDemo(false);
+    }
+  }
 
   async function remove(id: string) {
     if (!window.confirm("Delete this analysis? The repository itself is not touched.")) return;
@@ -85,7 +104,32 @@ export function HomePage() {
 
   return (
     <div className="stack">
-      <div><h1>Repositories</h1><div className="muted">Analyze a codebase, then explore its graph, ask questions and check the impact of a change.</div></div>
+      <header className="repo-hero repositories-hero">
+        <div>
+          <h1>Repositories</h1>
+          <p>Analyze a codebase, explore its dependency graph, and check the impact of a change.</p>
+          <button type="button" className="btn" disabled={openingDemo} onClick={() => void openDemo()}>
+            {openingDemo ? "Preparing demo…" : "Explore demo repository"}
+          </button>
+        </div>
+        <div className="repo-art" aria-hidden="true">
+          <div className="repo-art-branch"><i /><i /><i /><i /></div>
+          <div className="repo-art-terminal">
+            <div className="repo-art-title">
+              <span className="repo-art-window-lights"><i /><i /><i /></span>
+              <span className="repo-art-filename">notes.js</span>
+              <span className="repo-art-code-icon">‹/›</span>
+            </div>
+            <pre><span className="repo-art-keyword">import</span> {"{ notify }"} <span className="repo-art-keyword">from</span> <span className="repo-art-string">'./util.js'</span>{";\n\n"}<span className="repo-art-keyword">async function</span> <span className="repo-art-function">addNote</span>() {"{\n  "}<span className="repo-art-keyword">await</span> fetch(<span className="repo-art-string">'/api/notes'</span>);{"\n}"}</pre>
+          </div>
+          <div className="repo-art-github"><GitHubIcon /></div>
+          <div className="repo-art-git">
+            <code><span>$</span> git log --oneline</code>
+            <code><span>91a2c7e</span> Add note creation</code>
+          </div>
+        </div>
+      </header>
+      {demoError && <ErrorNotice message={demoError} />}
       <AnalyzeForm onDone={(id) => nav(`/repo/${encodeURIComponent(id)}`)} />
       <Async state={repos}>
         {(list) => list.length === 0 ? <div className="empty card">No repositories analyzed yet.</div> : (

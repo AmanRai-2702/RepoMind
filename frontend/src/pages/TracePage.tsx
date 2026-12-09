@@ -1,4 +1,5 @@
 import { FormEvent, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { api } from "../api/client";
 import type { TraceResult } from "../api/types";
 import { EntityPicker } from "../components/EntityPicker";
@@ -12,8 +13,9 @@ const VIEWS: [string, string][] = [
 
 export function TracePage() {
   const { id } = useRepo();
-  const [source, setSource] = useState("");
-  const [target, setTarget] = useState("");
+  const [params] = useSearchParams();
+  const [source, setSource] = useState(params.get("source") ?? "");
+  const [target, setTarget] = useState(params.get("target") ?? "");
   const [view, setView] = useState("execution");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -30,7 +32,7 @@ export function TracePage() {
   return (
     <div className="stack">
       <form className="card stack" onSubmit={run} aria-label="Trace a path">
-        <div><h2>Trace a path between two components</h2>
+        <div><h1>Trace a path between two components</h1>
           <div className="muted">For example from a button to the database function it eventually reaches. Each hop shows how sure RepoMind is.</div></div>
         <div className="row" style={{ alignItems: "flex-end" }}>
           <div className="grow"><EntityPicker repoId={id} label="From" value={source} onChange={setSource} placeholder="e.g. #loginBtn or login" /></div>

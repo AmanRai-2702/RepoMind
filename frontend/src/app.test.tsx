@@ -1,4 +1,4 @@
-import { render, screen, waitFor, fireEvent } from "@testing-library/react";
+import { render, screen, waitFor, fireEvent, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError, api, query, request } from "./api/client";
@@ -66,20 +66,29 @@ describe("pages", () => {
     expect(fetchMock.mock.calls.filter(([u]) => String(u).includes("?background"))).toHaveLength(0);
   });
 
-  it("chat shows a grounded answer with clickable citations, the engine used and timings", async () => {
+  it("chat formats Markdown, keeps clickable citations and hides engine details", async () => {
     fetchMock.mockImplementation((u: string) => {
       if (u === "/api/repositories/r1") return json(REPO);
-      if (u.endsWith("/ask")) return json({ question: "q", intent: "flow", answer: "Login calls verify().", grounded: true, citations: ["app.py:3-9"], entities: [], warnings: [],
+      if (u.endsWith("/ask")) return json({ question: "q", intent: "flow", answer: "## Login flow\n\n**Login** calls `verify()` [app.py:3-9].\n\n- Check the password", grounded: true, citations: ["app.py:3-9"], entities: [], warnings: [],
         provider: "openrouter", model: "anthropic/claude-haiku-5.5", requested_provider: "openrouter", fallback: false, fallback_reason: "", retrieval_ms: 12, generation_ms: 2400, prompt_tokens: 100, completion_tokens: 20 });
       return json({ lines: ["x"], file: "app.py", start: 1, end: 1 });
     });
     render(<MemoryRouter initialEntries={["/repo/r1"]}><Routes><Route path="repo/:id" element={<RepoLayout />}><Route index element={<ChatPage />} /></Route></Routes></MemoryRouter>);
     fireEvent.change(await screen.findByLabelText("Question"), { target: { value: "How does login work?" } });
     fireEvent.click(screen.getByRole("button", { name: "Ask" }));
-    expect(await screen.findByText("Login calls verify().")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "app.py:3-9" })).toBeInTheDocument();
-    expect(screen.getByText(/haiku-5.5/)).toBeInTheDocument();
-    expect(screen.getByText(/generation 2.4 s/)).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Login flow" })).toBeInTheDocument();
+    expect(screen.getByText("Login").tagName).toBe("STRONG");
+    expect(screen.getByText("verify()").tagName).toBe("CODE");
+    expect(screen.getByRole("listitem")).toHaveTextContent("Check the password");
+    const sources = within(screen.getByRole("complementary", { name: "Answer sources" }));
+    const sourceButton = sources.getByRole("button", { name: "app.py:3-9" });
+    fireEvent.click(screen.getAllByRole("button", { name: "app.py:3-9" })[0]);
+    expect(await sources.findByLabelText("Source of app.py")).toBeInTheDocument();
+    expect(sourceButton).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(sourceButton);
+    expect(sources.queryByLabelText("Source of app.py")).not.toBeInTheDocument();
+    expect(screen.queryByText(/haiku-5.5/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/generation 2.4 s/)).not.toBeInTheDocument();
   });
 
   it("chat reports a failed request instead of failing silently", async () => {

@@ -38,6 +38,7 @@ const R = (id: string) => `/api/repositories/${encodeURIComponent(id)}`;
 export const api = {
   llmStatus: () => request<LlmStatus>("/api/llm/status"),
   repositories: () => request<RepoSummary[]>("/api/repositories"),
+  openDemo: () => request<RepoSummary>("/api/demo", { method: "POST" }),
   repository: (id: string) => request<RepoSummary>(R(id)),
   deleteRepository: (id: string) => request<{ deleted: string }>(R(id), { method: "DELETE" }),
   analyze: (location: string, exclude: string[] = []) => request<Job>("/api/repositories?background=true", post({ location, exclude })),

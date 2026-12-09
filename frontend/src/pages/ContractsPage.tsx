@@ -11,7 +11,7 @@ export function ContractsPage() {
   return (
     <div className="stack">
       <div className="row" style={{ justifyContent: "space-between" }}>
-        <div><h2 style={{ margin: 0 }}>API contracts</h2>
+        <div><h1>API contracts</h1>
           <div className="muted">What each endpoint returns and accepts, what its front-end callers send and read, and where they disagree.</div></div>
         <label className="row small"><input type="checkbox" checked={onlyIssues} onChange={(e) => setOnlyIssues(e.target.checked)} /> Only endpoints with issues</label>
       </div>

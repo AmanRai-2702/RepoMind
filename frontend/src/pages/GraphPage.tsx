@@ -46,13 +46,20 @@ export function GraphPage() {
   const detail = useAsync(() => api.entity(id, selected!), [id, selected], !!selected && level === "entity");
   const evidence = useAsync(() => api.edge(id, edge!.source, edge!.type, edge!.target), [id, edge?.source, edge?.type, edge?.target], !!edge && level === "entity");
   const presentTypes = useMemo(() => [...new Set((graph.data?.nodes ?? []).map((n) => n.type))], [graph.data]);
+  const graphNodes = graph.data?.nodes ?? [];
+
+  function selectNode(nodeId: string) {
+    setSelected(nodeId || null);
+    setEdge(null);
+  }
 
   return (
     <div className="stack">
+      <header><h1>Dependency graph</h1></header>
       <div className="card stack">
         <div className="row">
           <label className="field">View
-            <select value={level} onChange={(e) => { setLevel(e.target.value as "entity" | "file"); setFocus(null); setSelected(null); }}>
+            <select value={level} onChange={(e) => { setLevel(e.target.value as "entity" | "file"); setFocus(null); selectNode(""); }}>
               <option value="entity">Entities (functions, classes…)</option><option value="file">Files (module dependencies)</option>
             </select>
           </label>
@@ -77,8 +84,8 @@ export function GraphPage() {
               {graph.data.meta?.truncated && <div className="notice">Showing the {graph.data.nodes.length} best-connected of {graph.data.meta.total_nodes} nodes. Narrow the filters or raise “Max nodes”.</div>}
               {graph.data.nodes.length === 0
                 ? <div className="card empty">Nothing matches these filters.</div>
-                : <GraphView data={graph.data} selected={selected} onNode={(n) => { setSelected(n); setEdge(null); }} onEdge={setEdge} />}
-              <div className="row" style={{ justifyContent: "space-between" }}>
+                : <GraphView data={graph.data} selected={selected} onNode={selectNode} onEdge={(link) => { setSelected(null); setEdge(link); }} />}
+              <div className="graph-caption">
                 <Legend types={presentTypes.filter((t) => t in TYPE_COLORS)} />
                 <span className="muted small">{graph.data.nodes.length} nodes · {graph.data.edges.length} edges</span>
               </div>
@@ -87,8 +94,17 @@ export function GraphPage() {
         </div>
 
         <aside className="card stack" aria-label="Selection details" style={{ alignSelf: "start", maxHeight: 700, overflow: "auto" }}>
-          {!selected && !edge && <div className="muted">Click a node to see what it is, or an edge to see the code that created it.</div>}
-          {selected && level === "file" && <div><h3 className="mono">{selected}</h3><button className="btn small" onClick={() => { setLevel("entity"); setSearch(`${selected}:`); }}>Show its entities</button></div>}
+          <h2>Selection details</h2>
+          {graphNodes.length > 0 && (
+            <label className="field">Inspect a node
+              <select value={graphNodes.some((node) => node.id === selected) ? selected ?? "" : ""} onChange={(e) => selectNode(e.target.value)}>
+                <option value="">Select a node</option>
+                {graphNodes.map((node) => <option key={node.id} value={node.id}>{node.label}</option>)}
+              </select>
+            </label>
+          )}
+          {!selected && !edge && <div className="muted">Select a node to highlight its immediate connections, or click a line to inspect a relationship.</div>}
+          {selected && level === "file" && <div><h3 className="mono">{selected}</h3><button className="btn small" onClick={() => { setLevel("entity"); setSearch(`${selected}:`); selectNode(""); }}>Show its entities</button></div>}
           {selected && level === "entity" && (
             <Async state={detail}>
               {(d) => (
@@ -105,11 +121,11 @@ export function GraphPage() {
               )}
             </Async>
           )}
-          {edge && level === "entity" && (
+          {edge && (
             <div className="stack" style={{ gap: 8 }}>
               <h3 style={{ margin: 0 }}>{edge.type}</h3>
               <div className="small mono">{shortId(edge.source)} → {shortId(edge.target)}</div>
-              <Async state={evidence}>
+              {level === "entity" && <Async state={evidence}>
                 {(ev) => (
                   <>
                     {graph.data?.edges.filter((e) => e.source === edge.source && e.target === edge.target && e.type === edge.type).map((e) =>
@@ -124,7 +140,7 @@ export function GraphPage() {
                     ))}
                   </>
                 )}
-              </Async>
+              </Async>}
             </div>
           )}
         </aside>

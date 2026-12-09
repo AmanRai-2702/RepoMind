@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { api } from "../api/client";
 import type { EntityRow } from "../api/types";
 import { CodeView } from "../components/CodeView";
@@ -47,8 +47,10 @@ function DirView({ dir, depth, selected, onSelect }: { dir: Dir; depth: number; 
 
 export function ExplorerPage() {
   const { id } = useRepo();
+  const [params] = useSearchParams();
   const files = useAsync(() => api.entities(id, { type: "file", limit: 1000 }), [id]);
-  const [file, setFile] = useState<EntityRow | null>(null);
+  const [selectedFile, setFile] = useState<EntityRow | null>(null);
+  const file = selectedFile ?? files.data?.find((entry) => entry.name === params.get("file")) ?? null;
   const [entity, setEntity] = useState<string | null>(null);
   const [filter, setFilter] = useState("");
   const shown = useMemo(() => (files.data ?? []).filter((f) => f.name.toLowerCase().includes(filter.toLowerCase())), [files.data, filter]);
@@ -59,7 +61,9 @@ export function ExplorerPage() {
   const loc = detail.data?.entity.location;
 
   return (
-    <div className="split">
+    <div className="stack">
+      <h1>Code explorer</h1>
+      <div className="split">
       <div className="card">
         <input type="search" placeholder="Filter files…" value={filter} onChange={(e) => setFilter(e.target.value)} style={{ width: "100%", marginBottom: 8 }} aria-label="Filter files" />
         <div className="tree">
@@ -123,6 +127,7 @@ export function ExplorerPage() {
             )}
           </>
         )}
+      </div>
       </div>
     </div>
   );
